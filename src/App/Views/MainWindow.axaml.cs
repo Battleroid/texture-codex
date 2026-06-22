@@ -8,6 +8,12 @@ public partial class MainWindow : Window
 {
     public MainWindow() => InitializeComponent();
 
+    protected override void OnClosed(System.EventArgs e)
+    {
+        (DataContext as MainWindowViewModel)?.OnClosing();
+        base.OnClosed(e);
+    }
+
     private void OnSettings(object? sender, RoutedEventArgs e)
     {
         var win = new SettingsWindow { DataContext = DataContext };

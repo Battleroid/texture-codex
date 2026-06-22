@@ -62,11 +62,56 @@ public static class TigerTexture
     // ---- decode ----
 
     /// <summary>Decode the top mip (slice 0) to RGBA8. Returns null for unsupported formats.</summary>
-    public static byte[]? DecodeRgba(TexHeader h, byte[] pixels)
-    {
-        int w = h.Width, hh = h.Height;
-        ushort f = h.DxgiFormat;
+    public static byte[]? DecodeRgba(TexHeader h, byte[] pixels) =>
+        DecodeCore(h.DxgiFormat, pixels, h.Width, h.Height);
 
+    /// <summary>Decode a small mip near <paramref name="target"/> px for thumbnails — much cheaper
+    /// than decoding the full top mip of a large texture. Falls back to mip 0 for single-mip data.</summary>
+    public static byte[]? DecodeThumb(TexHeader h, byte[] pixels, int target, out int outW, out int outH)
+    {
+        ushort f = h.DxgiFormat;
+        int w = h.Width, hh = h.Height;
+        long off = 0, chosenOff = 0;
+        int mw = w, mh = hh, cw = w, ch = hh;
+        bool found = false;
+        // Walk the mip chain (mip 0 = largest, at the front); pick the smallest mip whose
+        // longest side is still >= target, so downscaling to target stays crisp.
+        while (true)
+        {
+            long sz = MipBytes(mw, mh, f);
+            if (sz <= 0 || off + sz > pixels.Length) break;
+            if (Math.Max(mw, mh) >= target) { chosenOff = off; cw = mw; ch = mh; found = true; }
+            else { if (!found) { chosenOff = off; cw = mw; ch = mh; found = true; } break; }
+            off += sz;
+            if (mw == 1 && mh == 1) break;
+            mw = Math.Max(1, mw / 2); mh = Math.Max(1, mh / 2);
+        }
+        if (!found) { outW = w; outH = hh; return DecodeCore(f, pixels, w, hh); }   // mip0 didn't fit; try whole
+        long msz = MipBytes(cw, ch, f);
+        if (chosenOff + msz > pixels.Length) { outW = w; outH = hh; return DecodeCore(f, pixels, w, hh); }
+        byte[] slice = pixels.AsSpan((int)chosenOff, (int)msz).ToArray();
+        outW = cw; outH = ch;
+        return DecodeCore(f, slice, cw, ch);
+    }
+
+    /// <summary>Bytes for one mip at (w,h) in the given format.</summary>
+    static long MipBytes(int w, int h, ushort f)
+    {
+        if (BcFormat(f) != null) return (long)BlocksX(w) * BlocksY(h) * BlockBytes(f);
+        int bpp = Bpp(f);
+        return bpp == 0 ? -1 : (long)w * h * bpp;
+    }
+
+    static int Bpp(ushort f) => f switch
+    {
+        28 or 29 or 87 or 88 or 34 => 4,
+        10 => 8, 2 => 16, 49 => 2, 61 => 1,
+        _ => 0,
+    };
+
+    /// <summary>Decode RGBA8 from data starting at a mip boundary. Returns null for unsupported formats.</summary>
+    static byte[]? DecodeCore(ushort f, byte[] pixels, int w, int hh)
+    {
         switch (f)
         {
             case 28 or 29:                         // R8G8B8A8_UNORM/_SRGB

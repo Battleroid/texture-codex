@@ -135,6 +135,15 @@ public sealed class TextureManager
         return rgba == null ? null : (rgba, h.Width, h.Height);
     }
 
+    /// <summary>Decode a small mip (~target px) for a thumbnail. Returns (rgba, width, height) or null.</summary>
+    public (byte[] rgba, int width, int height)? DecodeThumb(TextureEntry t, int target)
+    {
+        byte[]? pixels = ReadPixels(t, out TexHeader h);
+        if (pixels == null) return null;
+        byte[]? rgba = TigerTexture.DecodeThumb(h, pixels, target, out int w, out int hh);
+        return rgba == null ? null : (rgba, w, hh);
+    }
+
     /// <summary>Build a DDS for raw export. Returns null if pixels can't be resolved.</summary>
     public byte[]? BuildDds(TextureEntry t)
     {

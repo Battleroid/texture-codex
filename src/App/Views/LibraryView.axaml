@@ -44,11 +44,22 @@
                         <Setter Property="MinHeight" Value="0"/>
                         <Setter Property="Background" Value="Transparent"/>
                     </Style>
+                    <!-- rows are just layout containers — never draw a row-wide selection/hover fill -->
                     <Style Selector="ListBoxItem /template/ ContentPresenter">
+                        <Setter Property="Background" Value="Transparent"/>
+                    </Style>
+                    <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter">
                         <Setter Property="Background" Value="Transparent"/>
                     </Style>
                     <Style Selector="ListBoxItem:selected /template/ ContentPresenter">
                         <Setter Property="Background" Value="Transparent"/>
+                    </Style>
+                    <!-- per-tile background + hover (single unit, not the whole row) -->
+                    <Style Selector="Border.tile">
+                        <Setter Property="Background" Value="#1f1f24"/>
+                    </Style>
+                    <Style Selector="Border.tile:pointerover">
+                        <Setter Property="Background" Value="#2c2c34"/>
                     </Style>
                 </ListBox.Styles>
                 <ListBox.ItemTemplate>
@@ -61,7 +72,7 @@
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="vm:TextureTile">
-                                    <Border Width="158" Height="182" Background="#1f1f24" Margin="0,0,0,8"
+                                    <Border Classes="tile" Width="158" Height="182" Margin="0,0,0,8"
                                             BorderBrush="{Binding SelBrush}" BorderThickness="2"
                                             AttachedToVisualTree="OnTileAttached"
                                             PointerPressed="OnTilePressed" DoubleTapped="OnTileDoubleTapped"

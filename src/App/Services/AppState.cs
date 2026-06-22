@@ -114,7 +114,7 @@ public sealed class AppState
         string key = CacheKey(t);
         if (ThumbCache.TryGet(key, out var png)) return png;
         if (Manager == null) return null;
-        var dec = Manager.Decode(t);
+        var dec = Manager.DecodeThumb(t, ThumbSize);   // decode a small mip, not the full top mip
         if (dec == null) return null;
         var (rgba, w, h) = dec.Value;
         byte[] thumb = ImageUtil.EncodeThumbPng(rgba, w, h, ThumbSize);

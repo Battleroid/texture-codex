@@ -25,6 +25,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty] private bool _indexLoaded;
     [ObservableProperty] private string _gameDirText = "";
 
+    private readonly DispatcherTimer _flushTimer;
+
     public MainWindowViewModel()
     {
         Tabs.Add(Library);
@@ -33,11 +35,18 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         Library.ExportRequested = (list, label) => DoExport(list, label, byCategory: false);
         UpdateGameDirText();
 
+        // Persist the thumbnail cache periodically so re-browsing is instant across sessions.
+        _flushTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(20) };
+        _flushTimer.Tick += (_, _) => AppState.Instance.FlushCaches();
+        _flushTimer.Start();
+
         if (AppState.Instance.GameDirValid)
             _ = LoadIndex();        // auto-index on startup for a nicer first run
         else
             StatusText = "Set the Marathon game folder in Settings, then Load.";
     }
+
+    public void OnClosing() => AppState.Instance.FlushCaches();
 
     public void UpdateGameDirText()
     {
