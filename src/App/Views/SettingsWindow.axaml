@@ -1,0 +1,49 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d" d:DesignWidth="560" d:DesignHeight="380"
+        x:Class="TextureCodex.App.Views.SettingsWindow"
+        RequestedThemeVariant="Dark"
+        Width="580" Height="400" CanResize="False"
+        Background="#16161a" FontFamily="{StaticResource MonoFont}"
+        WindowStartupLocation="CenterOwner"
+        Title="Settings">
+
+    <StackPanel Margin="22" Spacing="18">
+        <TextBlock Text="SETTINGS" Foreground="#e8e8e6" FontSize="20" FontFamily="{StaticResource DisplayFont}"/>
+
+        <StackPanel Spacing="6">
+            <TextBlock Text="MARATHON GAME FOLDER" Classes="k"/>
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <TextBox Grid.Column="0" Name="GameDirBox"/>
+                <Button Grid.Column="1" Content="Browse…" Click="OnBrowseGame"/>
+            </Grid>
+            <TextBlock Name="GameDirHint" Foreground="#566173" FontSize="11"
+                       Text="Folder containing packages\ and bin\x64\oo2core_9_win64.dll"/>
+        </StackPanel>
+
+        <StackPanel Spacing="6">
+            <TextBlock Text="EXPORT FOLDER" Classes="k"/>
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <TextBox Grid.Column="0" Name="ExportDirBox"/>
+                <Button Grid.Column="1" Content="Browse…" Click="OnBrowseExport"/>
+            </Grid>
+            <TextBlock Foreground="#566173" FontSize="11"
+                       Text="Leave blank to use Downloads\TextureCodex"/>
+        </StackPanel>
+
+        <StackPanel Spacing="6">
+            <TextBlock Text="EXPORT FORMAT" Classes="k"/>
+            <ComboBox Name="FormatBox" Width="220">
+                <ComboBoxItem Content="PNG only"/>
+                <ComboBoxItem Content="PNG + DDS"/>
+            </ComboBox>
+        </StackPanel>
+
+        <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right" Margin="0,8,0,0">
+            <Button Content="Cancel" Click="OnCancel"/>
+            <Button Classes="primary" Content="Save" Click="OnSave"/>
+        </StackPanel>
+    </StackPanel>
+</Window>

@@ -1,0 +1,24 @@
+# Build output
+bin/
+obj/
+publish/
+*.user
+.vs/
+
+# Commercial fonts extracted from the game — not redistributed in source.
+# The app falls back to a system font if these are absent; drop your own
+# PP Fraktion Mono / MarathonShapiro OTFs here to restore the in-game look.
+src/App/Assets/Fonts/*.otf
+
+# Packaged release zips (build artifacts)
+texture-codex-*.zip
+
+# Scratch screenshots / scratch output
+_*.png
+
+# Logs
+*.log
+
+# OS
+Thumbs.db
+.DS_Store

@@ -1,0 +1,62 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:TextureCodex.App.ViewModels"
+             xmlns:ctl="using:TextureCodex.App.Controls"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d" d:DesignWidth="1000" d:DesignHeight="720"
+             x:Class="TextureCodex.App.Views.FullViewTabView"
+             x:DataType="vm:FullViewTabViewModel">
+
+    <Grid RowDefinitions="Auto,*,Auto" Background="#16161a">
+
+        <!-- Toolbar -->
+        <Border Grid.Row="0" Background="#1f1f24" Padding="12,8" BorderBrush="#37373d" BorderThickness="0,0,0,1">
+            <Grid ColumnDefinitions="Auto,Auto,*,Auto">
+                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                    <Button Content="−" Click="OnZoomOut" Padding="12,4"/>
+                    <Button Content="Fit" Click="OnFit"/>
+                    <Button Content="100%" Click="OnActual"/>
+                    <Button Content="+" Click="OnZoomIn" Padding="12,4"/>
+                    <ToggleButton Content="Transparency" IsChecked="{Binding ShowAlpha, Mode=TwoWay}"
+                                  Margin="10,0,0,0" Padding="10,5" CornerRadius="0"/>
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="5" Margin="16,0,0,0" VerticalAlignment="Center">
+                    <TextBlock Text="BG" Classes="k" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                    <Button Content="▦" ToolTip.Tip="Checkerboard" Command="{Binding SetCheckerCommand}" Padding="9,4"/>
+                    <Button Background="#000000" Width="22" Command="{Binding SetBgCommand}" CommandParameter="#000000"/>
+                    <Button Background="#ffffff" Width="22" Command="{Binding SetBgCommand}" CommandParameter="#ffffff"/>
+                    <Button Background="#ff00ff" Width="22" Command="{Binding SetBgCommand}" CommandParameter="#ff00ff"/>
+                    <Button Background="#3b7d23" Width="22" Command="{Binding SetBgCommand}" CommandParameter="#3b7d23"/>
+                    <Button Background="#16161a" Width="22" Command="{Binding SetBgCommand}" CommandParameter="#16161a"/>
+                </StackPanel>
+
+                <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding ExportStatus}" Foreground="#8c8c94" FontSize="11" VerticalAlignment="Center"/>
+                    <Button Classes="primary" Content="Export" Command="{Binding ExportCommand}"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- Viewer -->
+        <Panel Grid.Row="1">
+            <ctl:ZoomPanImage x:Name="Viewer" Source="{Binding CurrentBitmap}"
+                              BgMode="{Binding BgMode}" BgColor="{Binding BgColor}"/>
+            <TextBlock Text="DECODING…" Foreground="#6a6a72" FontSize="13"
+                       HorizontalAlignment="Center" VerticalAlignment="Center"
+                       IsVisible="{Binding Loading}"/>
+        </Panel>
+
+        <!-- Metadata bar -->
+        <Border Grid.Row="2" Background="#1f1f24" Padding="14,8" BorderBrush="#37373d" BorderThickness="0,1,0,0">
+            <StackPanel Orientation="Horizontal" Spacing="22">
+                <StackPanel><TextBlock Text="FORMAT" Classes="k"/><TextBlock Text="{Binding FormatName}" Classes="v"/></StackPanel>
+                <StackPanel><TextBlock Text="DIMENSIONS" Classes="k"/><TextBlock Text="{Binding Dimensions}" Classes="v"/></StackPanel>
+                <StackPanel><TextBlock Text="SIZE" Classes="k"/><TextBlock Text="{Binding SizeText}" Classes="v"/></StackPanel>
+                <StackPanel><TextBlock Text="ALPHA" Classes="k"/><TextBlock Text="{Binding AlphaInfo}" Classes="v"/></StackPanel>
+                <StackPanel><TextBlock Text="PACKAGE" Classes="k"/><TextBlock Text="{Binding PackageName}" Foreground="#9b9ba3" FontSize="12" VerticalAlignment="Center"/></StackPanel>
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>

@@ -1,0 +1,82 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="TextureCodex.App.App"
+             xmlns:local="using:TextureCodex.App"
+             RequestedThemeVariant="Dark">
+
+    <Application.DataTemplates>
+        <local:ViewLocator/>
+    </Application.DataTemplates>
+
+    <Application.Resources>
+        <!-- Fonts extracted from the game (same faces as Audio Codex). -->
+        <FontFamily x:Key="MonoFont">avares://TextureCodex.App/Assets/Fonts#PP Fraktion Mono</FontFamily>
+        <FontFamily x:Key="DisplayFont">avares://TextureCodex.App/Assets/Fonts#MarathonShapiro Wide 65</FontFamily>
+
+        <SolidColorBrush x:Key="Accent" Color="#c8f000"/>
+        <SolidColorBrush x:Key="Surface" Color="#c7c6c3"/>
+        <SolidColorBrush x:Key="SurfaceHi" Color="#e9e8e5"/>
+        <SolidColorBrush x:Key="SurfaceInk" Color="#0c0c0d"/>
+        <SolidColorBrush x:Key="Panel" Color="#1f1f24"/>
+        <SolidColorBrush x:Key="Bg" Color="#16161a"/>
+        <SolidColorBrush x:Key="Outline" Color="#37373d"/>
+        <SolidColorBrush x:Key="Outline2" Color="#48484f"/>
+        <SolidColorBrush x:Key="TextC" Color="#e8e8e6"/>
+        <SolidColorBrush x:Key="TextDim" Color="#9b9ba3"/>
+        <SolidColorBrush x:Key="TextFaint" Color="#6a6a72"/>
+    </Application.Resources>
+
+    <Application.Styles>
+        <FluentTheme />
+
+        <Style Selector="Button">
+            <Setter Property="CornerRadius" Value="0"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="#48484f"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Foreground" Value="#e8e8e6"/>
+            <Setter Property="Padding" Value="13,6"/>
+        </Style>
+        <Style Selector="Button:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="#161618"/>
+            <Setter Property="BorderBrush" Value="#48484f"/>
+        </Style>
+        <Style Selector="Button.primary">
+            <Setter Property="Background" Value="#c7c6c3"/>
+            <Setter Property="Foreground" Value="#0c0c0d"/>
+            <Setter Property="BorderThickness" Value="0"/>
+        </Style>
+        <Style Selector="Button.primary:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="#e9e8e5"/>
+        </Style>
+
+        <Style Selector="TextBox">
+            <Setter Property="CornerRadius" Value="0"/>
+            <Setter Property="Background" Value="#0a0a0b"/>
+            <Setter Property="BorderBrush" Value="#48484f"/>
+            <Setter Property="Foreground" Value="#e8e8e6"/>
+        </Style>
+        <Style Selector="ComboBox">
+            <Setter Property="CornerRadius" Value="0"/>
+            <Setter Property="Background" Value="#0a0a0b"/>
+            <Setter Property="BorderBrush" Value="#48484f"/>
+        </Style>
+
+        <Style Selector="TextBlock.k">
+            <Setter Property="Foreground" Value="#8c8c92"/>
+            <Setter Property="FontSize" Value="10"/>
+        </Style>
+        <Style Selector="TextBlock.v">
+            <Setter Property="Foreground" Value="#e8e8e6"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+
+        <Style Selector="ScrollBar Thumb">
+            <Setter Property="Background" Value="#c8f000"/>
+        </Style>
+        <Style Selector="ScrollBar Thumb:pointerover">
+            <Setter Property="Background" Value="#d8ff1a"/>
+        </Style>
+    </Application.Styles>
+</Application>

@@ -1,0 +1,76 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:TextureCodex.App.ViewModels"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d" d:DesignWidth="1240" d:DesignHeight="820"
+        x:Class="TextureCodex.App.Views.MainWindow"
+        x:Name="Root"
+        x:DataType="vm:MainWindowViewModel"
+        RequestedThemeVariant="Dark"
+        Width="1260" Height="840" MinWidth="960" MinHeight="620"
+        Background="#16161a"
+        FontFamily="{StaticResource MonoFont}"
+        Title="Texture Codex">
+
+    <Grid RowDefinitions="Auto,Auto,*,Auto">
+
+        <!-- Header -->
+        <Border Grid.Row="0" Background="#1f1f24" Padding="14,10" BorderBrush="#37373d" BorderThickness="0,0,0,1">
+            <Grid ColumnDefinitions="Auto,*,Auto,Auto" VerticalAlignment="Center">
+                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                    <Border Width="13" Height="13" Background="#c8f000"/>
+                    <StackPanel>
+                        <TextBlock Text="TEXTURE CODEX" Foreground="#e8e8e6" FontSize="19"
+                                   FontFamily="{StaticResource DisplayFont}"/>
+                        <TextBlock Text="{Binding GameDirText}" Foreground="#8c8c94" FontSize="11"/>
+                    </StackPanel>
+                </StackPanel>
+
+                <Button Grid.Column="2" Content="Export" Margin="0,0,8,0" IsEnabled="{Binding IndexLoaded}">
+                    <Button.Flyout>
+                        <MenuFlyout>
+                            <MenuItem Header="Export selected" Command="{Binding ExportSelectedCommand}"/>
+                            <MenuItem Header="Export listed (current filter)" Command="{Binding ExportListedCommand}"/>
+                            <MenuItem Header="Export all textures" Command="{Binding ExportAllCommand}"/>
+                        </MenuFlyout>
+                    </Button.Flyout>
+                </Button>
+                <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8">
+                    <Button Content="Settings" Click="OnSettings"/>
+                    <Button Classes="primary" Content="Load textures" Command="{Binding LoadIndexCommand}" IsEnabled="{Binding !IsBusy}"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- Progress -->
+        <Border Grid.Row="1" Background="#1f1f24" Padding="14,6" IsVisible="{Binding IsBusy}">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                <ProgressBar Grid.Column="0" Minimum="0" Maximum="1" Value="{Binding ProgressValue}" Height="4"
+                             Foreground="#c8f000" Background="#26262b"/>
+                <TextBlock Grid.Column="1" Text="{Binding ProgressText}" Foreground="#9b9ba3" FontSize="11" VerticalAlignment="Center"/>
+            </Grid>
+        </Border>
+
+        <!-- Tabs: Library + opened full views -->
+        <TabControl Grid.Row="2" Padding="0" ItemsSource="{Binding Tabs}" SelectedItem="{Binding SelectedTab}">
+            <TabControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:TabItemViewModel">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBlock Text="{Binding Title}" VerticalAlignment="Center"/>
+                        <Button Content="✕" Padding="5,0" FontSize="11" BorderThickness="0"
+                                IsVisible="{Binding CanClose}" Click="OnCloseTab"/>
+                    </StackPanel>
+                </DataTemplate>
+            </TabControl.ItemTemplate>
+        </TabControl>
+
+        <!-- Status bar -->
+        <Border Grid.Row="3" Background="#1f1f24" Padding="14,6" BorderBrush="#37373d" BorderThickness="0,1,0,0">
+            <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                <Border Width="7" Height="7" Background="#c8f000" VerticalAlignment="Center"/>
+                <TextBlock Text="{Binding StatusText}" Foreground="#9b9ba3" FontSize="12" VerticalAlignment="Center"/>
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>
