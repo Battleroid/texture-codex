@@ -137,6 +137,137 @@ else if (cmd == "mgr")
     }
     Console.WriteLine($"\nDecoded {ok} via TextureManager -> {OUT}");
 }
+else if (cmd == "find")
+{
+    // Reverse-lookup: which tags reference a given texture hash? (scan larger tags too)
+    uint target = Convert.ToUInt32(args[1], 16);
+    var texSet = new HashSet<uint>();
+    foreach (var pkg in best.Values)
+        foreach (Entry e in pkg.Entries)
+            if (e.FileType == 32 && e.FileSubType is 1 or 2 or 3) texSet.Add(pkg.TagHash(e.Index));
+
+    int hits = 0;
+    foreach (var pkg in best.Values)
+        foreach (Entry e in pkg.Entries)
+        {
+            if (e.FileType == 32 && e.FileSubType is 1 or 2 or 3) continue;
+            if (e.FileSize < 4 || e.FileSize > 2_000_000) continue;
+            byte[] d;
+            try { d = pkg.ReadEntry(e.Index); } catch { continue; }
+            int refCount = 0, texRefs = 0;
+            for (int o = 0; o + 4 <= d.Length; o += 4)
+            {
+                uint v = BinaryPrimitives.ReadUInt32LittleEndian(d.AsSpan(o));
+                if (v == target) refCount++;
+                if (texSet.Contains(v)) texRefs++;
+            }
+            if (refCount > 0)
+            {
+                Console.WriteLine($"  referencer {pkg.TagHash(e.Index):X8} type={e.FileType}/{e.FileSubType} ref={e.Reference:X8} sz={e.FileSize} hits={refCount} totalTexRefs={texRefs}");
+                if (++hits >= 12) return;
+            }
+        }
+    Console.WriteLine($"done, {hits} referencers");
+}
+else if (cmd == "groups")
+{
+    // Full-catalogue grouping via the material class (entry.Reference == 0x80805350).
+    const uint MaterialClass = 0x80805350;
+    var texSet = new HashSet<uint>();
+    var texFmt = new Dictionary<uint, (ushort fmt, int w, int h)>();
+    foreach (var pkg in best.Values)
+        foreach (Entry e in pkg.Entries)
+            if (e.FileType == 32 && e.FileSubType is 1 or 2 or 3) texSet.Add(pkg.TagHash(e.Index));
+
+    int matCount = 0, matWithTex = 0;
+    var grouped = new HashSet<uint>();
+    var sizeHist = new Dictionary<int, int>();
+    int srgbFirst = 0, hasSrgb = 0, examples = 0;
+
+    foreach (var pkg in best.Values)
+        foreach (Entry e in pkg.Entries)
+        {
+            if (e.Reference != MaterialClass) continue;
+            matCount++;
+            byte[] d;
+            try { d = pkg.ReadEntry(e.Index); } catch { continue; }
+            var refs = new List<uint>();
+            var seen = new HashSet<uint>();
+            for (int o = 0; o + 4 <= d.Length; o += 4)
+            {
+                uint v = BinaryPrimitives.ReadUInt32LittleEndian(d.AsSpan(o));
+                if (texSet.Contains(v) && seen.Add(v)) refs.Add(v);
+            }
+            if (refs.Count == 0) continue;
+            matWithTex++;
+            sizeHist[refs.Count] = sizeHist.GetValueOrDefault(refs.Count) + 1;
+            foreach (var rr in refs) grouped.Add(rr);
+        }
+
+    Console.WriteLine($"\nmaterials(class {MaterialClass:X8})={matCount}  withTextures={matWithTex}");
+    Console.WriteLine($"textures grouped={grouped.Count} / {texSet.Count} ({100.0 * grouped.Count / texSet.Count:F1}%)");
+    Console.WriteLine("group sizes: " + string.Join(", ", sizeHist.OrderBy(k => k.Key).Select(k => $"{k.Key}->{k.Value}")));
+}
+else if (cmd == "mat")
+{
+    // Find tags that reference multiple texture headers (candidate materials) and inspect groups.
+    var texSet = new HashSet<uint>();
+    var texLoc = new Dictionary<uint, (TigerPackage pkg, int idx)>();
+    foreach (var pkg in best.Values)
+        foreach (Entry e in pkg.Entries)
+            if (e.FileType == 32 && e.FileSubType is 1 or 2 or 3)
+            { uint hsh = pkg.TagHash(e.Index); texSet.Add(hsh); texLoc[hsh] = (pkg, e.Index); }
+
+    string catFilter = args.Length > 1 ? args[1] : "sr_gear";
+    bool global = catFilter == "global";
+    var groupSizes = new Dictionary<int, int>();
+    var matTypes = new Dictionary<string, int>();
+    int examples = 0, materials = 0, reads = 0;
+    const int readCap = 5_000_000;
+    var groupedTex = new HashSet<uint>();
+
+    foreach (var pkg in best.Values)
+    {
+        if (!global && !TextureEntry.DeriveCategory(pkg.Name).Equals(catFilter, StringComparison.OrdinalIgnoreCase)) continue;
+        if (reads >= readCap) break;
+        foreach (Entry e in pkg.Entries)
+        {
+            if (e.FileType == 32 && e.FileSubType is 1 or 2 or 3) continue;
+            if (e.FileSize < 8 || e.FileSize > 65536) continue;
+            if (reads++ >= readCap) break;
+            byte[] d;
+            try { d = pkg.ReadEntry(e.Index); } catch { continue; }
+            var refs = new List<uint>();
+            for (int o = 0; o + 4 <= d.Length; o += 4)
+            {
+                uint v = BinaryPrimitives.ReadUInt32LittleEndian(d.AsSpan(o));
+                if (texSet.Contains(v)) refs.Add(v);
+            }
+            var distinct = refs.Distinct().ToList();
+            if (distinct.Count < 2) continue;
+            materials++;
+            foreach (var rr in distinct) groupedTex.Add(rr);
+            groupSizes[distinct.Count] = groupSizes.GetValueOrDefault(distinct.Count) + 1;
+            string mt = $"{e.FileType}/{e.FileSubType} ref={e.Reference:X8}";
+            matTypes[mt] = matTypes.GetValueOrDefault(mt) + 1;
+            if (examples < 8 && distinct.Count is >= 2 and <= 6)
+            {
+                Console.WriteLine($"\nMaterial {pkg.TagHash(e.Index):X8} type={mt} sz={e.FileSize} refs {distinct.Count} textures:");
+                foreach (var rr in distinct)
+                {
+                    var (tp, ti) = texLoc[rr];
+                    try { var hh = TigerTexture.ParseHeader(tp.ReadEntry(ti)); Console.WriteLine($"    {rr:X8}  {hh.FormatName,-16} {hh.Width}x{hh.Height}"); }
+                    catch { Console.WriteLine($"    {rr:X8}  (parse err)"); }
+                }
+                examples++;
+            }
+        }
+    }
+    int totalTex = texSet.Count(hsh => texLoc[hsh].pkg.Name.Contains(catFilter, StringComparison.OrdinalIgnoreCase) || TextureEntry.DeriveCategory(texLoc[hsh].pkg.Name).Equals(catFilter, StringComparison.OrdinalIgnoreCase));
+    Console.WriteLine($"\n[{catFilter}] materials={materials}  textures grouped={groupedTex.Count}");
+    Console.WriteLine("group sizes: " + string.Join(", ", groupSizes.OrderBy(k => k.Key).Select(k => $"{k.Key}->{k.Value}")));
+    Console.WriteLine("material entry types: " + string.Join(", ", matTypes.OrderByDescending(k => k.Value).Select(k => $"{k.Key}={k.Value}")));
+}
 else if (cmd == "dump")
 {
     // Dump full header bytes for a few working vs failing textures to compare buffer refs.

@@ -20,7 +20,14 @@ public partial class LibraryView : UserControl
 
     private void OnTilePressed(object? sender, PointerPressedEventArgs e)
     {
-        if (sender is not Control { DataContext: TextureTile tile }) return;
+        if (sender is not Control { DataContext: TextureTile tile } c) return;
+        var props = e.GetCurrentPoint(c).Properties;
+        if (props.IsMiddleButtonPressed)        // middle-click opens in a new tab
+        {
+            Vm?.OpenTile(tile);
+            e.Handled = true;
+            return;
+        }
         var m = e.KeyModifiers;
         bool ctrl = (m & KeyModifiers.Control) != 0;
         bool shift = (m & KeyModifiers.Shift) != 0;
