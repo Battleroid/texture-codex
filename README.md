@@ -1,9 +1,22 @@
 # Texture Codex
 
+[![CI](https://github.com/Battleroid/texture-codex/actions/workflows/ci.yml/badge.svg)](https://github.com/Battleroid/texture-codex/actions/workflows/ci.yml)
+
 A desktop tool to **browse, preview, and export textures** from Bungie's *Marathon* (2025) —
 a sibling to [audio-codex](https://github.com/Battleroid/audio-codex), in the spirit of
 [MIDA](https://github.com/DeltaDesigns/MIDA), [Deimos](https://github.com/cohaereo/Deimos-Public),
 and [DestinyTexConv](https://github.com/MontagueM/DestinyTexConv).
+
+## Download
+
+Grab the latest **self-contained win-x64 build** — no .NET install needed:
+
+- **[Latest release](https://github.com/Battleroid/texture-codex/releases/latest)** — stable, zipped build.
+- **[Latest CI build](https://github.com/Battleroid/texture-codex/actions/workflows/ci.yml)** — newest
+  commit; open the most recent run and download the `texture-codex-win-x64` artifact.
+
+Unzip and run `TextureCodex.App.exe`. You still need a local Marathon install (the app uses the game's
+own `oo2core_9_win64.dll` to decompress packages; nothing from the game is redistributed).
 
 It reads the game's Tiger Engine `.pkg` packages directly (AES‑128‑GCM decryption +
 Oodle/Kraken decompression), finds every texture, decodes the BCn / uncompressed pixel data,
