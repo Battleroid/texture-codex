@@ -18,9 +18,13 @@ and lets you view it, zoom, toggle transparency, and export to PNG (or DDS) — 
   search by tag id, package, or category.
 - **Preview panel** with full‑resolution decode and metadata: format, dimensions, size, array
   size, source (inline / buffer), and source package.
-- **Open in a tab** (double‑click or *Open full view*) — **zoom** (wheel, Fit, 100%), **pan** (drag),
-  **toggle transparency**, and switch the backdrop between a **checkerboard** or a **solid colour**
-  to inspect the alpha channel.
+- **Open in a tab** (double‑click or middle‑click, or *Open full view*) — **zoom** (wheel, Fit, 100%),
+  **pan** (drag), **toggle transparency**, and switch the backdrop between a **checkerboard** or a
+  **solid colour** to inspect the alpha channel.
+- **Group by asset** (toggle) — combine a material's textures (colour + normal + data + colour
+  variants) into one grid unit with a count badge and a clickable member strip. Derived by resolving
+  each material's texture references (including cross‑package `tag64` refs via the package hash64
+  table) and unioning the same‑package textures. Computed once and cached.
 - **One‑click export** of a texture to the default download folder, plus **bulk export** of the
   selected textures, the current filtered list, or everything (namespaced by category).
 - **Formats**: BC1/BC2/BC3/BC4/BC5/BC7, BC6H (HDR, tonemapped), R8G8B8A8, B8G8R8A8, R8, R8G8,

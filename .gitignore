@@ -13,8 +13,9 @@ src/App/Assets/Fonts/*.otf
 # Packaged release zips (build artifacts)
 texture-codex-*.zip
 
-# Scratch screenshots / scratch output
+# Scratch screenshots / helper scripts
 _*.png
+_*.ps1
 
 # Logs
 *.log

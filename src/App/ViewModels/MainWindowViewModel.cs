@@ -68,9 +68,24 @@ public sealed partial class MainWindowViewModel : ViewModelBase
             Library.SetTextures(mgr);
             IndexLoaded = true;
             StatusText = $"{mgr.Textures.Count:N0} textures in {mgr.PackageCount} packages";
+            BuildGroupsInBackground();
         }
         catch (Exception ex) { StatusText = "Load failed: " + ex.Message; }
         finally { IsBusy = false; }
+    }
+
+    /// <summary>Compute (or load cached) asset groups off the UI thread, then enable the toggle.</summary>
+    private void BuildGroupsInBackground()
+    {
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                var g = AppState.Instance.BuildOrLoadGroups((_, _) => { });
+                Dispatcher.UIThread.Post(() => Library.SetGroups(g));
+            }
+            catch { }
+        });
     }
 
     public void OpenInTab(TextureEntry e)

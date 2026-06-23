@@ -23,8 +23,10 @@ public sealed class AppState
     public AppConfig Config { get; private set; } = new();
     public TextureManager? Manager { get; private set; }
     public ThumbCache ThumbCache { get; }
+    public AssetGroups? Groups { get; private set; }
 
     private readonly string _configPath;
+    private readonly string _appData;
     public const int ThumbSize = 256;
 
     // Small in-memory LRU of full-res bitmaps for the preview/full-view.
@@ -38,6 +40,7 @@ public sealed class AppState
         string appData = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TextureCodex");
         Directory.CreateDirectory(appData);
+        _appData = appData;
         _configPath = Path.Combine(appData, "config.json");
         ThumbCache = new ThumbCache(Path.Combine(appData, "thumb-cache.bin"));
         ThumbCache.Load();
@@ -103,7 +106,21 @@ public sealed class AppState
         var mgr = new TextureManager(PackagesDir, OodleDll);
         mgr.Index(progress);
         Manager = mgr;
+        Groups = null;
         return mgr;
+    }
+
+    /// <summary>Load asset groups from cache, or compute (material scan) + persist. Off-thread.</summary>
+    public AssetGroups BuildOrLoadGroups(Action<double, string> progress)
+    {
+        if (Manager == null) return AssetGroups.Empty;
+        string path = Path.Combine(_appData, "groups.bin");
+        AssetGroups? cached = GroupCache.TryLoad(path, Manager.Textures.Count);
+        if (cached != null) { Groups = cached; return cached; }
+        AssetGroups g = Manager.BuildGroups(progress);
+        GroupCache.Save(path, g, Manager.Textures.Count);
+        Groups = g;
+        return g;
     }
 
     public string CacheKey(TextureEntry t) => $"{t.TagId}:{t.Size}";

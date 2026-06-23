@@ -53,10 +53,13 @@ public sealed class TigerPackage
     public ushort PatchId { get; private set; }
     public List<Entry> Entries { get; } = new();
     public List<Block> Blocks { get; } = new();
+    /// <summary>hash64 table: maps a global 64-bit tag to this package's 32-bit taghash.</summary>
+    public List<(ulong Hash64, uint Hash32)> Hash64 { get; } = new();
 
     private readonly object _ioLock = new();
     private readonly Dictionary<ushort, FileStream> _streams = new();
     private uint _entryTableSize, _entryTableOffset, _blockTableSize, _blockTableOffset;
+    private uint _h64TableSize, _h64TableOffset;
 
     // Small LRU cache of decoded blocks — entries frequently share a 256 KB block,
     // so this avoids re-decrypting/decompressing the same block repeatedly.
@@ -81,6 +84,24 @@ public sealed class TigerPackage
         ParseHeader(header);
         ParseEntries(ReadRegion(fs, _entryTableOffset, (int)_entryTableSize * 16));
         ParseBlocks(ReadRegion(fs, _blockTableOffset, (int)_blockTableSize * 0x30));
+        ParseHash64(fs);
+    }
+
+    // hash64 table (v53 layout): descriptor size@0xB8/offset@0xBC; the offset points at an
+    // i64 (at +0x10) giving the table's relative start (+0x20+rel); entries are 16 bytes.
+    private void ParseHash64(FileStream fs)
+    {
+        if (_h64TableSize == 0 || _h64TableOffset == 0) return;
+        try
+        {
+            long rel = BinaryPrimitives.ReadInt64LittleEndian(ReadRegion(fs, _h64TableOffset + 0x10, 8));
+            long start = (long)_h64TableOffset + 0x20 + rel;
+            byte[] t = ReadRegion(fs, start, (int)_h64TableSize * 16);
+            for (int i = 0; i + 16 <= t.Length; i += 16)
+                Hash64.Add((BinaryPrimitives.ReadUInt64LittleEndian(t.AsSpan(i)),
+                            BinaryPrimitives.ReadUInt32LittleEndian(t.AsSpan(i + 8))));
+        }
+        catch { /* no hash64 table */ }
     }
 
     private static byte[] ReadRegion(FileStream fs, long offset, int length)
@@ -107,6 +128,8 @@ public sealed class TigerPackage
         _entryTableOffset = BinaryPrimitives.ReadUInt32LittleEndian(h.AsSpan(0x64));
         _blockTableSize = BinaryPrimitives.ReadUInt32LittleEndian(h.AsSpan(0x68));
         _blockTableOffset = BinaryPrimitives.ReadUInt32LittleEndian(h.AsSpan(0x6C));
+        _h64TableSize = BinaryPrimitives.ReadUInt32LittleEndian(h.AsSpan(0xB8));
+        _h64TableOffset = BinaryPrimitives.ReadUInt32LittleEndian(h.AsSpan(0xBC));
     }
 
     private void ParseEntries(byte[] t)

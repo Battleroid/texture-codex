@@ -2,6 +2,7 @@ using Avalonia;
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 
 namespace TextureCodex.App;
 
@@ -17,6 +18,20 @@ sealed class Program
             Console.WriteLine($"ExportDir = {c.ExportDir}");
             Console.WriteLine($"Format    = {c.ExportFormat}");
             Console.WriteLine($"ExportDir(effective) = {Services.AppState.Instance.EffectiveExportDir}");
+            return;
+        }
+        if (args.Length > 0 && args[0] == "--groups-test")
+        {
+            var st = Services.AppState.Instance;
+            var mgr = st.BuildIndex((p, m) => { });
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            var groups = mgr.BuildGroups((p, m) => { });
+            sw.Stop();
+            int inGroups = groups.GroupOf.Count;
+            var sizes = new Dictionary<int, int>();
+            foreach (var g in groups.Groups) sizes[g.Length] = sizes.GetValueOrDefault(g.Length) + 1;
+            Console.WriteLine($"groups={groups.Groups.Count} textures-in-groups={inGroups}/{mgr.Textures.Count} ({100.0 * inGroups / mgr.Textures.Count:F1}%) in {sw.ElapsedMilliseconds}ms");
+            Console.WriteLine("sizes: " + string.Join(", ", sizes.OrderBy(k => k.Key).Take(12).Select(k => $"{k.Key}->{k.Value}")));
             return;
         }
         if (args.Length > 0 && args[0] == "--export-test")

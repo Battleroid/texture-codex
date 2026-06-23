@@ -43,6 +43,8 @@ public sealed class TextureManager
     private readonly Dictionary<ushort, TigerPackage> _byId = new();
     // tag hash -> (package, entry index), for resolving the large pixel buffer referenced @0x3C.
     private readonly Dictionary<uint, (TigerPackage pkg, int idx)> _byHash = new();
+    /// <summary>texture taghash -> entry, for group lookups.</summary>
+    public Dictionary<uint, TextureEntry> ByTag { get; } = new();
 
     public TextureManager(string packagesDir, string oodleDll)
     {
@@ -66,7 +68,7 @@ public sealed class TextureManager
                 best[pkg.PkgId] = (pkg, pkg.Entries.Count);
         }
 
-        _byId.Clear(); _byHash.Clear(); Textures.Clear();
+        _byId.Clear(); _byHash.Clear(); Textures.Clear(); ByTag.Clear();
         int gi = 0;
         foreach (var (pkgId, (pkg, _)) in best)
         {
@@ -78,7 +80,7 @@ public sealed class TextureManager
                 _byHash[pkg.TagHash(i)] = (pkg, i);
                 Entry e = pkg.Entries[i];
                 if (!TigerTexture.IsTextureHeader(e)) continue;
-                Textures.Add(new TextureEntry
+                var te = new TextureEntry
                 {
                     TagHash = pkg.TagHash(i),
                     Reference = e.Reference,
@@ -87,11 +89,109 @@ public sealed class TextureManager
                     Size = e.FileSize,
                     PackageName = pkg.Name,
                     Package = pkg,
-                });
+                };
+                Textures.Add(te);
+                ByTag[te.TagHash] = te;
             }
         }
         PackageCount = best.Count;
         progress?.Invoke(1.0, $"{Textures.Count} textures in {PackageCount} packages");
+    }
+
+    // Tiger classes whose tags are materials that reference textures (found empirically; see Probe).
+    private static readonly HashSet<uint> MaterialClasses = new()
+    { 0x808031D8, 0x80805350, 0x80808567, 0x8080B9BA, 0x80808490, 0x8080AE01, 0x8080BEF0 };
+    private const int ShareCap = 12;   // don't union THROUGH a texture shared by more than this many materials
+
+    /// <summary>Build asset groups: union the same-package textures each material references
+    /// (resolving cross-package refs via the hash64 table). Heavy (~material scan) — run off-thread.</summary>
+    public AssetGroups BuildGroups(Action<double, string>? progress = null)
+    {
+        var texPkg = new Dictionary<uint, ushort>(Textures.Count);
+        foreach (TextureEntry t in Textures) texPkg[t.TagHash] = t.PkgId;
+
+        // global hash64 -> taghash map (texture targets only)
+        var h64 = new Dictionary<ulong, uint>();
+        foreach (var pkg in _byId.Values)
+            foreach (var (h, h32) in pkg.Hash64)
+                if (texPkg.ContainsKey(h32)) h64[h] = h32;
+
+        var parent = new Dictionary<uint, uint>(texPkg.Count);
+        foreach (uint t in texPkg.Keys) parent[t] = t;
+        uint Find(uint x) { while (parent[x] != x) { parent[x] = parent[parent[x]]; x = parent[x]; } return x; }
+        void Union(uint a, uint b) { uint ra = Find(a), rb = Find(b); if (ra != rb) parent[ra] = rb; }
+
+        // Pass 1: each material's same-package texture set + per-texture material-use count.
+        var matSets = new List<List<uint>>();
+        var useCount = new Dictionary<uint, int>();
+        var candidates = new List<(TigerPackage pkg, Entry e)>();
+        foreach (var pkg in _byId.Values)
+            foreach (Entry e in pkg.Entries)
+                if (e.FileType == 8 && MaterialClasses.Contains(e.Reference) && e.FileSize is >= 8 and <= 65536)
+                    candidates.Add((pkg, e));
+
+        int done = 0;
+        foreach (var (pkg, e) in candidates)
+        {
+            if (++done % 4000 == 0) progress?.Invoke(done / (double)candidates.Count, $"Grouping {done}/{candidates.Count}");
+            byte[] d;
+            try { d = pkg.ReadEntry(e.Index); } catch { continue; }
+            var same = new List<uint>();
+            var seen = new HashSet<uint>();
+            for (int o = 0; o + 4 <= d.Length; o += 4)
+            {
+                uint v32 = System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(d.AsSpan(o));
+                uint tex = 0;
+                if (texPkg.ContainsKey(v32)) tex = v32;
+                else if (o + 8 <= d.Length && h64.TryGetValue(System.Buffers.Binary.BinaryPrimitives.ReadUInt64LittleEndian(d.AsSpan(o)), out uint tt)) tex = tt;
+                if (tex != 0 && texPkg[tex] == pkg.PkgId && seen.Add(tex)) same.Add(tex);
+            }
+            if (same.Count >= 2) { matSets.Add(same); foreach (uint t in same) useCount[t] = useCount.GetValueOrDefault(t) + 1; }
+        }
+
+        // Pass 2: union, skipping links through heavily-shared textures (shared masks).
+        foreach (var same in matSets)
+        {
+            uint? anchor = null;
+            foreach (uint t in same)
+            {
+                if (useCount[t] > ShareCap) continue;
+                if (anchor is uint a) Union(a, t); else anchor = t;
+            }
+        }
+
+        // Collect components of size >= 2.
+        var byRoot = new Dictionary<uint, List<uint>>();
+        foreach (uint t in texPkg.Keys)
+        {
+            uint r = Find(t);
+            if (!byRoot.TryGetValue(r, out var list)) byRoot[r] = list = new();
+            list.Add(t);
+        }
+        // Score grouped textures so each group can be ordered primary-first (sRGB colour, largest area).
+        var score = new Dictionary<uint, long>();
+        foreach (var list in byRoot.Values)
+        {
+            if (list.Count < 2) continue;
+            foreach (uint t in list)
+            {
+                if (score.ContainsKey(t)) continue;
+                try
+                {
+                    TexHeader h = TigerTexture.ParseHeader(ReadHeaderBytes(ByTag[t]));
+                    long area = (long)h.Width * h.Height;
+                    score[t] = (TigerTexture.IsSrgb(h.DxgiFormat) ? 1L << 40 : 0) + area;
+                }
+                catch { score[t] = 0; }
+            }
+        }
+
+        var groups = new List<uint[]>();
+        foreach (var list in byRoot.Values)
+            if (list.Count >= 2)
+                groups.Add(list.OrderByDescending(t => score.GetValueOrDefault(t)).ToArray());
+        progress?.Invoke(1.0, $"{groups.Count} asset groups");
+        return new AssetGroups(groups);
     }
 
     public byte[] ReadHeaderBytes(TextureEntry t) => t.Package.ReadEntry(t.Index);

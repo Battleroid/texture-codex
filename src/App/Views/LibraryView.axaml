@@ -24,11 +24,14 @@
                         </ComboBox.ItemTemplate>
                     </ComboBox>
                 </Grid>
-                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+                <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="10">
                     <TextBox Grid.Column="0" Watermark="Search tag id, package, or category…"
                              Text="{Binding SearchText, Mode=TwoWay}"/>
-                    <TextBlock Grid.Column="1" Text="{Binding ResultCountText}" Classes="k" VerticalAlignment="Center"/>
-                    <TextBlock Grid.Column="2" Text="{Binding SelectionInfo}" Foreground="#c8f000" FontSize="11"
+                    <ToggleButton Grid.Column="1" Content="⊞ Group by asset" Padding="10,5" CornerRadius="0"
+                                  IsChecked="{Binding GroupByAsset, Mode=TwoWay}" IsEnabled="{Binding GroupingReady}"
+                                  ToolTip.Tip="Combine a material's textures (colour + normal + variants) into one unit"/>
+                    <TextBlock Grid.Column="2" Text="{Binding ResultCountText}" Classes="k" VerticalAlignment="Center"/>
+                    <TextBlock Grid.Column="3" Text="{Binding SelectionInfo}" Foreground="#c8f000" FontSize="11"
                                VerticalAlignment="Center"/>
                 </Grid>
             </StackPanel>
@@ -81,10 +84,30 @@
                                             <Border Grid.Row="0" Background="#101014" Margin="4,4,4,0">
                                                 <Image Source="{Binding Thumb}" Stretch="Uniform" Margin="4"/>
                                             </Border>
-                                            <StackPanel Grid.Row="1" Margin="6,4,6,5" Spacing="1">
+                                            <!-- count badge (groups only), top-right -->
+                                            <Border Grid.Row="0" Background="#c8f000" Padding="5,1" Margin="0,7,7,0"
+                                                    HorizontalAlignment="Right" VerticalAlignment="Top"
+                                                    IsVisible="{Binding IsGroup}">
+                                                <TextBlock Text="{Binding CountText}" Foreground="#0c0c0d" FontSize="11" FontWeight="Bold"/>
+                                            </Border>
+                                            <StackPanel Grid.Row="1" Margin="6,4,6,5" Spacing="2">
                                                 <TextBlock Text="{Binding TagId}" Foreground="#e8e8e6" FontSize="11" FontWeight="SemiBold"/>
                                                 <TextBlock Text="{Binding Caption}" Foreground="#8c8c92" FontSize="9.5"
-                                                           TextTrimming="CharacterEllipsis"/>
+                                                           TextTrimming="CharacterEllipsis" IsVisible="{Binding !IsGroup}"/>
+                                                <!-- member strip (groups only) -->
+                                                <ItemsControl ItemsSource="{Binding MemberTiles}" IsVisible="{Binding IsGroup}" Height="20">
+                                                    <ItemsControl.ItemsPanel>
+                                                        <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="2"/></ItemsPanelTemplate>
+                                                    </ItemsControl.ItemsPanel>
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate x:DataType="vm:TextureTile">
+                                                            <Border Width="20" Height="20" Background="#101014"
+                                                                    AttachedToVisualTree="OnTileAttached">
+                                                                <Image Source="{Binding Thumb}" Stretch="UniformToFill"/>
+                                                            </Border>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
                                             </StackPanel>
                                         </Grid>
                                     </Border>
@@ -112,6 +135,25 @@
                     <Border Background="#101014" BorderBrush="#37373d" BorderThickness="1" Height="300">
                         <Image Source="{Binding PreviewBitmap}" Stretch="Uniform" Margin="8"/>
                     </Border>
+
+                    <!-- asset maps strip (group selected): click a map to preview it -->
+                    <StackPanel Spacing="6" IsVisible="{Binding IsGroupSelected}">
+                        <TextBlock Text="MAPS" Classes="k"/>
+                        <ItemsControl ItemsSource="{Binding PreviewMembers}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><WrapPanel Orientation="Horizontal"/></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:TextureTile">
+                                    <Border Width="56" Height="56" Margin="0,0,6,6" Background="#101014"
+                                            BorderBrush="#37373d" BorderThickness="1" Cursor="Hand"
+                                            AttachedToVisualTree="OnTileAttached" PointerPressed="OnMemberPressed">
+                                        <Image Source="{Binding Thumb}" Stretch="Uniform" Margin="2"/>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
 
                     <Border Background="#1a1a1f" BorderBrush="#37373d" BorderThickness="1" Padding="16,14">
                         <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="12">

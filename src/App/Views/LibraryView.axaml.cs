@@ -38,4 +38,14 @@ public partial class LibraryView : UserControl
     {
         if (sender is Control { DataContext: TextureTile tile }) Vm?.OpenTile(tile);
     }
+
+    // Click a map in the preview strip: show it in the big preview; middle-click opens it in a tab.
+    private void OnMemberPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (sender is not Control { DataContext: TextureTile member } mc) return;
+        if (e.GetCurrentPoint(mc).Properties.IsMiddleButtonPressed)
+            Vm?.OpenTile(member);
+        else
+            Vm?.PreviewMember(member);
+    }
 }

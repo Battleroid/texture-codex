@@ -263,6 +263,9 @@ public static class TigerTexture
 
     public static string FormatName(ushort f) => Formats.GetValueOrDefault(f, $"DXGI_{f}");
 
+    /// <summary>sRGB formats are colour/albedo maps (vs linear normal/data maps).</summary>
+    public static bool IsSrgb(ushort f) => f is 29 or 72 or 75 or 78 or 88 or 99;
+
     public static readonly Dictionary<ushort, string> Formats = new()
     {
         [2] = "R32G32B32A32_FLOAT", [10] = "R16G16B16A16_FLOAT",
