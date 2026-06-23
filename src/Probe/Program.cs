@@ -137,6 +137,47 @@ else if (cmd == "mgr")
     }
     Console.WriteLine($"\nDecoded {ok} via TextureManager -> {OUT}");
 }
+else if (cmd == "h64")
+{
+    // Parse the hash64 table per v4nguard/tiger-pkg d2_beyondlight: size@0xB8, offset@0xBC;
+    // seek offset+0x10 -> i64 rel; entries start at offset+0x20+rel; entry = {u64 hash64, u32 hash32, u32 ref}.
+    string sub = args.Length > 1 ? args[1] : "sr_gear";
+    string? file = files.FirstOrDefault(f => Path.GetFileName(f).Contains(sub, StringComparison.OrdinalIgnoreCase));
+    if (file == null) { Console.WriteLine("no match"); return; }
+    byte[] all = File.ReadAllBytes(file);
+    uint size = BinaryPrimitives.ReadUInt32LittleEndian(all.AsSpan(0xB8));
+    uint offset = BinaryPrimitives.ReadUInt32LittleEndian(all.AsSpan(0xBC));
+    long rel = BinaryPrimitives.ReadInt64LittleEndian(all.AsSpan((int)offset + 0x10));
+    long start = (long)offset + 0x20 + rel;
+    Console.WriteLine($"{Path.GetFileName(file)}: h64 size={size} offset=0x{offset:X} rel=0x{rel:X} start=0x{start:X}");
+    for (int i = 0; i < Math.Min(12, size); i++)
+    {
+        int o = (int)start + i * 16;
+        if (o + 16 > all.Length) break;
+        ulong h64 = BinaryPrimitives.ReadUInt64LittleEndian(all.AsSpan(o));
+        uint h32 = BinaryPrimitives.ReadUInt32LittleEndian(all.AsSpan(o + 8));
+        uint cls = BinaryPrimitives.ReadUInt32LittleEndian(all.AsSpan(o + 12));
+        Console.WriteLine($"  [{i}] hash64={h64:X16}  hash32={h32:X8}  class={cls:X8}");
+    }
+}
+else if (cmd == "header")
+{
+    // Dump the raw package header as u32s to locate the hash64 table (size/offset pair).
+    string sub = args.Length > 1 ? args[1] : "sr_gear";
+    string? file = files.FirstOrDefault(f => Path.GetFileName(f).Contains(sub, StringComparison.OrdinalIgnoreCase));
+    if (file == null) { Console.WriteLine("no package matches " + sub); return; }
+    long fsize = new FileInfo(file).Length;
+    byte[] hdr = new byte[0x130];
+    using (var fs = File.OpenRead(file)) { fs.Read(hdr, 0, hdr.Length); }
+    Console.WriteLine($"{Path.GetFileName(file)}  fileSize={fsize:N0} (0x{fsize:X})");
+    for (int o = 0; o < 0x130; o += 4)
+    {
+        uint v = BinaryPrimitives.ReadUInt32LittleEndian(hdr.AsSpan(o));
+        // flag values that look like offsets into the file
+        string note = (v > 0x130 && v < fsize) ? "  <- in-file offset?" : "";
+        Console.WriteLine($"  0x{o:X3}: {v,12} (0x{v:X8}){note}");
+    }
+}
 else if (cmd == "find")
 {
     // Reverse-lookup: which tags reference a given texture hash? (scan larger tags too)
@@ -168,6 +209,148 @@ else if (cmd == "find")
             }
         }
     Console.WriteLine($"done, {hits} referencers");
+}
+else if (cmd == "assets")
+{
+    // Asset grouping: union-find over SAME-PACKAGE textures referenced together by a material.
+    // (Same-package filter drops shared cross-package globals/details that would over-merge.)
+    var sw = System.Diagnostics.Stopwatch.StartNew();
+    var texPkg = new Dictionary<uint, ushort>();
+    foreach (var pkg in best.Values)
+        foreach (Entry e in pkg.Entries)
+            if (e.FileType == 32 && e.FileSubType is 1 or 2 or 3) texPkg[pkg.TagHash(e.Index)] = pkg.PkgId;
+
+    var h64map = new Dictionary<ulong, uint>();
+    foreach (string f in files)
+        foreach (var (h64, h32) in ReadH64(f))
+            if (texPkg.ContainsKey(h32)) h64map[h64] = h32;
+
+    var parent = new Dictionary<uint, uint>();
+    uint Find(uint x) { while (parent[x] != x) { parent[x] = parent[parent[x]]; x = parent[x]; } return x; }
+    void Union(uint a, uint b) { parent.TryAdd(a, a); parent.TryAdd(b, b); uint ra = Find(a), rb = Find(b); if (ra != rb) parent[ra] = rb; }
+    foreach (var t in texPkg.Keys) parent[t] = t;
+
+    var matClasses = new HashSet<uint> { 0x808031D8, 0x80805350, 0x80808567, 0x8080B9BA, 0x80808490, 0x8080AE01, 0x8080BEF0 };
+    int materials = 0;
+    // Pass 1: collect each material's same-package texture set + per-texture material-use count.
+    var matSets = new List<List<uint>>();
+    var useCount = new Dictionary<uint, int>();
+    foreach (var pkg in best.Values)
+        foreach (Entry e in pkg.Entries)
+        {
+            if (e.FileType != 8 || !matClasses.Contains(e.Reference)) continue;
+            if (e.FileSize < 8 || e.FileSize > 65536) continue;
+            byte[] d; try { d = pkg.ReadEntry(e.Index); } catch { continue; }
+            var same = new List<uint>();
+            for (int o = 0; o + 4 <= d.Length; o += 4)
+            {
+                uint v32 = BinaryPrimitives.ReadUInt32LittleEndian(d.AsSpan(o));
+                uint? tex = texPkg.ContainsKey(v32) ? v32 : null;
+                if (tex == null && o + 8 <= d.Length)
+                {
+                    ulong v64 = BinaryPrimitives.ReadUInt64LittleEndian(d.AsSpan(o));
+                    if (h64map.TryGetValue(v64, out uint tt)) tex = tt;
+                }
+                if (tex is uint tv && texPkg[tv] == pkg.PkgId) same.Add(tv);
+            }
+            if (same.Count >= 2) { materials++; matSets.Add(same); foreach (var t in same.Distinct()) useCount[t] = useCount.GetValueOrDefault(t) + 1; }
+        }
+    // Pass 2: union, but don't link THROUGH a texture shared by many materials (a shared mask).
+    const int ShareCap = 12;
+    foreach (var same in matSets)
+    {
+        var linkable = same.Where(t => useCount[t] <= ShareCap).ToList();
+        for (int i = 1; i < linkable.Count; i++) Union(linkable[0], linkable[i]);
+    }
+
+    // component sizes
+    var comp = new Dictionary<uint, int>();
+    foreach (var t in texPkg.Keys) comp[Find(t)] = comp.GetValueOrDefault(Find(t)) + 1;
+    var sizeHist = new Dictionary<int, int>();
+    foreach (var c in comp.Values) sizeHist[c] = sizeHist.GetValueOrDefault(c) + 1;
+    int multi = comp.Count(c => c.Value >= 2), inGroups = comp.Where(c => c.Value >= 2).Sum(c => c.Value);
+    Console.WriteLine($"materials used={materials} ({sw.ElapsedMilliseconds} ms)");
+    Console.WriteLine($"asset groups (>=2 textures)={multi}, textures in groups={inGroups}/{texPkg.Count} ({100.0*inGroups/texPkg.Count:F1}%)");
+    Console.WriteLine($"singles={comp.Count(c => c.Value == 1)}  total units={comp.Count}");
+    Console.WriteLine("group-size histogram: " + string.Join(", ", sizeHist.OrderBy(k => k.Key).Take(20).Select(k => $"{k.Key}->{k.Value}")));
+    Console.WriteLine($"largest group: {sizeHist.Keys.Max()} textures");
+}
+else if (cmd == "groups2")
+{
+    // Full grouping using BOTH hash32 (same-package) and hash64 (cross-package) references.
+    var sw = System.Diagnostics.Stopwatch.StartNew();
+    var texSet = new HashSet<uint>();
+    foreach (var pkg in best.Values)
+        foreach (Entry e in pkg.Entries)
+            if (e.FileType == 32 && e.FileSubType is 1 or 2 or 3) texSet.Add(pkg.TagHash(e.Index));
+
+    // Global hash64 -> hash32 map (only entries that resolve to a texture).
+    var h64map = new Dictionary<ulong, uint>();
+    foreach (string f in files)
+    {
+        foreach (var (h64, h32) in ReadH64(f))
+            if (texSet.Contains(h32)) h64map[h64] = h32;
+    }
+    Console.WriteLine($"hash64 map: {h64map.Count} entries point at textures ({sw.ElapsedMilliseconds} ms)");
+
+    // texture hash -> (pkg, idx) for example printing
+    var texInfoMap = new Dictionary<uint, (TigerPackage pkg, int idx)>();
+    foreach (var pkg in best.Values)
+        foreach (Entry e in pkg.Entries)
+            if (e.FileType == 32 && e.FileSubType is 1 or 2 or 3) texInfoMap[pkg.TagHash(e.Index)] = (pkg, e.Index);
+
+    var grouped = new HashSet<uint>();
+    var texUseCount = new Dictionary<uint, int>();
+    var sizeHist = new Dictionary<int, int>();
+    var classHist = new Dictionary<uint, int>();
+    int examplesShown = 0;
+    var matClasses = new HashSet<uint> { 0x808031D8, 0x80805350, 0x80808567, 0x8080B9BA, 0x80808490, 0x8080AE01, 0x8080BEF0 };
+    int materials = 0, reads = 0;
+    foreach (var pkg in best.Values)
+        foreach (Entry e in pkg.Entries)
+        {
+            if (e.FileType != 8 || !matClasses.Contains(e.Reference)) continue;
+            if (e.FileSize < 8 || e.FileSize > 65536) continue;
+            reads++;
+            byte[] d;
+            try { d = pkg.ReadEntry(e.Index); } catch { continue; }
+            var refs = new HashSet<uint>();
+            for (int o = 0; o + 4 <= d.Length; o += 4)
+            {
+                uint v32 = BinaryPrimitives.ReadUInt32LittleEndian(d.AsSpan(o));
+                if (texSet.Contains(v32)) refs.Add(v32);
+                if (o + 8 <= d.Length)
+                {
+                    ulong v64 = BinaryPrimitives.ReadUInt64LittleEndian(d.AsSpan(o));
+                    if (h64map.TryGetValue(v64, out uint t)) refs.Add(t);
+                }
+            }
+            if (refs.Count == 0) continue;
+            materials++;
+            classHist[e.Reference] = classHist.GetValueOrDefault(e.Reference) + 1;
+            sizeHist[refs.Count] = sizeHist.GetValueOrDefault(refs.Count) + 1;
+            foreach (var rr in refs) { grouped.Add(rr); texUseCount[rr] = texUseCount.GetValueOrDefault(rr) + 1; }
+            if (examplesShown < 6 && e.Reference == 0x808031D8 && refs.Count is >= 3 and <= 8)
+            {
+                Console.WriteLine($"\nMaterial {pkg.TagHash(e.Index):X8} ({pkg.Name}) -> {refs.Count} textures:");
+                foreach (var rr in refs)
+                {
+                    if (!texInfoMap.TryGetValue(rr, out var ti)) { Console.WriteLine($"    {rr:X8}"); continue; }
+                    try { var hh = TigerTexture.ParseHeader(ti.pkg.ReadEntry(ti.idx)); Console.WriteLine($"    {rr:X8}  {hh.FormatName,-16} {hh.Width}x{hh.Height}  ({TextureEntry.DeriveCategory(ti.pkg.Name)})"); }
+                    catch { Console.WriteLine($"    {rr:X8}"); }
+                }
+                examplesShown++;
+            }
+        }
+    Console.WriteLine($"scanned {reads} type-8 tags, {materials} reference textures ({sw.ElapsedMilliseconds} ms)");
+    Console.WriteLine($"textures grouped = {grouped.Count} / {texSet.Count} ({100.0 * grouped.Count / texSet.Count:F1}%)");
+    Console.WriteLine($"80A68146 grouped? {grouped.Contains(0x80A68146)}");
+    Console.WriteLine("group sizes: " + string.Join(", ", sizeHist.OrderBy(k => k.Key).Take(15).Select(k => $"{k.Key}->{k.Value}")));
+    Console.WriteLine("ref-classes: " + string.Join(", ", classHist.OrderByDescending(k => k.Value).Take(10).Select(k => $"{k.Key:X8}={k.Value}")));
+    // how shared are textures across materials?
+    int sharedHeavily = texUseCount.Count(k => k.Value >= 10);
+    int unique1 = texUseCount.Count(k => k.Value == 1);
+    Console.WriteLine($"texture sharing: used-once={unique1}, used>=10 materials={sharedHeavily}, max={texUseCount.Values.DefaultIfEmpty(0).Max()}");
 }
 else if (cmd == "groups")
 {
@@ -396,6 +579,29 @@ else if (cmd == "decode")
         catch (Exception ex) { failed++; Console.WriteLine($"  ERR  {tag} {fmtName} {w}x{h}: {ex.Message}"); }
     }
     Console.WriteLine($"\nDumped {dumped} PNGs to {OUT}  (resolved={resolved} inline={inline} failed={failed})");
+}
+
+// Parse a package's hash64 table -> (hash64, hash32) pairs (v53 / d2_beyondlight layout).
+static IEnumerable<(ulong h64, uint h32)> ReadH64(string file)
+{
+    byte[] hdr = new byte[0x130];
+    using var fs = File.OpenRead(file);
+    if (fs.Read(hdr, 0, hdr.Length) < hdr.Length) yield break;
+    if (BinaryPrimitives.ReadUInt16LittleEndian(hdr.AsSpan(0)) != 53) yield break;
+    uint size = BinaryPrimitives.ReadUInt32LittleEndian(hdr.AsSpan(0xB8));
+    uint offset = BinaryPrimitives.ReadUInt32LittleEndian(hdr.AsSpan(0xBC));
+    if (size == 0 || offset == 0) yield break;
+    byte[] tmp = new byte[16];
+    fs.Seek(offset + 0x10, SeekOrigin.Begin);
+    fs.Read(tmp, 0, 8);
+    long rel = BinaryPrimitives.ReadInt64LittleEndian(tmp);
+    long start = (long)offset + 0x20 + rel;
+    fs.Seek(start, SeekOrigin.Begin);
+    byte[] buf = new byte[(long)size * 16];
+    int read = 0; while (read < buf.Length) { int n = fs.Read(buf, read, buf.Length - read); if (n == 0) break; read += n; }
+    for (int i = 0; i + 16 <= read; i += 16)
+        yield return (BinaryPrimitives.ReadUInt64LittleEndian(buf.AsSpan(i)),
+                      BinaryPrimitives.ReadUInt32LittleEndian(buf.AsSpan(i + 8)));
 }
 
 static Dictionary<ushort, string> KnownDxgi() => new()
