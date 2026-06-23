@@ -77,6 +77,9 @@
             <StackPanel Orientation="Horizontal" Spacing="22">
                 <StackPanel><TextBlock Text="FORMAT" Classes="k"/><TextBlock Text="{Binding FormatName}" Classes="v"/></StackPanel>
                 <StackPanel><TextBlock Text="DIMENSIONS" Classes="k"/><TextBlock Text="{Binding Dimensions}" Classes="v"/></StackPanel>
+                <StackPanel><TextBlock Text="TYPE" Classes="k"/><TextBlock Text="{Binding Kind}" Classes="v"/></StackPanel>
+                <StackPanel><TextBlock Text="MIPS" Classes="k"/><TextBlock Text="{Binding Mips}" Classes="v"/></StackPanel>
+                <StackPanel><TextBlock Text="COLOUR" Classes="k"/><TextBlock Text="{Binding ColorSpace}" Classes="v"/></StackPanel>
                 <StackPanel><TextBlock Text="SIZE" Classes="k"/><TextBlock Text="{Binding SizeText}" Classes="v"/></StackPanel>
                 <StackPanel><TextBlock Text="ALPHA" Classes="k"/><TextBlock Text="{Binding AlphaInfo}" Classes="v"/></StackPanel>
                 <StackPanel><TextBlock Text="PACKAGE" Classes="k"/><TextBlock Text="{Binding PackageName}" Foreground="#9b9ba3" FontSize="12" VerticalAlignment="Center"/></StackPanel>

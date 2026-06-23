@@ -156,7 +156,7 @@
                     </StackPanel>
 
                     <Border Background="#1a1a1f" BorderBrush="#37373d" BorderThickness="1" Padding="16,14">
-                        <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="12">
+                        <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="12">
                             <StackPanel Grid.Row="0" Grid.Column="0">
                                 <TextBlock Text="FORMAT" Classes="k"/>
                                 <TextBlock Text="{Binding SelFormat}" Classes="v"/>
@@ -166,16 +166,24 @@
                                 <TextBlock Text="{Binding SelDimensions}" Classes="v"/>
                             </StackPanel>
                             <StackPanel Grid.Row="1" Grid.Column="0">
+                                <TextBlock Text="TYPE" Classes="k"/>
+                                <TextBlock Text="{Binding SelKind}" Classes="v"/>
+                            </StackPanel>
+                            <StackPanel Grid.Row="1" Grid.Column="1">
+                                <TextBlock Text="MIPS / COLOUR" Classes="k"/>
+                                <TextBlock Classes="v">
+                                    <Run Text="{Binding SelMips}"/><Run Text=" · "/><Run Text="{Binding SelColorSpace}"/>
+                                </TextBlock>
+                            </StackPanel>
+                            <StackPanel Grid.Row="2" Grid.Column="0">
                                 <TextBlock Text="SIZE" Classes="k"/>
                                 <TextBlock Text="{Binding SelSize}" Classes="v"/>
                             </StackPanel>
-                            <StackPanel Grid.Row="1" Grid.Column="1">
-                                <TextBlock Text="ARRAY / SOURCE" Classes="k"/>
-                                <TextBlock Classes="v">
-                                    <Run Text="{Binding SelArray}"/><Run Text=" · "/><Run Text="{Binding SelSource}"/>
-                                </TextBlock>
+                            <StackPanel Grid.Row="2" Grid.Column="1">
+                                <TextBlock Text="SOURCE" Classes="k"/>
+                                <TextBlock Text="{Binding SelSource}" Classes="v"/>
                             </StackPanel>
-                            <StackPanel Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="2">
+                            <StackPanel Grid.Row="3" Grid.Column="0" Grid.ColumnSpan="2">
                                 <TextBlock Text="PACKAGE" Classes="k"/>
                                 <TextBlock Text="{Binding SelPackage}" Foreground="#9b9ba3" FontSize="12" TextWrapping="Wrap"/>
                             </StackPanel>

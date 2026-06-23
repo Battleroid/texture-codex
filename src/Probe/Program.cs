@@ -137,6 +137,37 @@ else if (cmd == "mgr")
     }
     Console.WriteLine($"\nDecoded {ok} via TextureManager -> {OUT}");
 }
+else if (cmd == "meta")
+{
+    // Validate extra header fields: bpp @0x2C, mipcount @0x2D, depth @0x26, arraySize @0x28.
+    var mgr = new TextureManager(PKG_DIR, OODLE);
+    mgr.Index((p, m) => { });
+    int sample = 0, cubes = 0, arrays = 0, volumes = 0, bppOk = 0, mipOk = 0, total = 0;
+    foreach (var t in mgr.Textures)
+    {
+        byte[] d; try { d = mgr.ReadHeaderBytes(t); } catch { continue; }
+        if (d.Length < 0x40 || BinaryPrimitives.ReadUInt16LittleEndian(d.AsSpan(0x20)) != 0xCAFE) continue;
+        ushort w = BinaryPrimitives.ReadUInt16LittleEndian(d.AsSpan(0x22));
+        ushort h = BinaryPrimitives.ReadUInt16LittleEndian(d.AsSpan(0x24));
+        ushort depth = BinaryPrimitives.ReadUInt16LittleEndian(d.AsSpan(0x26));
+        ushort arr = BinaryPrimitives.ReadUInt16LittleEndian(d.AsSpan(0x28));
+        byte bpp = d[0x2C], mips = d[0x2D];
+        total++;
+        if (arr == 6) cubes++; else if (arr > 1) arrays++;
+        if (depth > 1) volumes++;
+        int expMips = (int)Math.Floor(Math.Log2(Math.Max(1, (int)Math.Max((int)w, (int)h)))) + 1;
+        if (mips == expMips) mipOk++;
+        if (bpp is 4 or 8 or 16 or 32 or 1 or 2 or 24 or 64 or 128) bppOk++;
+        if (sample < 14)
+        {
+            ushort fmt = BinaryPrimitives.ReadUInt16LittleEndian(d.AsSpan(0x04));
+            Console.WriteLine($"  {t.TagId} {TigerTexture.FormatName(fmt),-16} {w}x{h} depth={depth} arr={arr} bpp={bpp} mips={mips} (exp {expMips})");
+            sample++;
+        }
+    }
+    Console.WriteLine($"\ntotal={total} bppPlausible={bppOk} mipMatches={mipOk} ({100.0*mipOk/total:F0}%)");
+    Console.WriteLine($"cubemaps(arr=6)={cubes} arrays(arr>1)={arrays} volumes(depth>1)={volumes}");
+}
 else if (cmd == "names")
 {
     // Parse the named-tag table (size@0x78, offset@0x7C; table at offset+0x30; entry = u32 hash,

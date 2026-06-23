@@ -30,6 +30,9 @@ public sealed partial class FullViewTabViewModel : TabItemViewModel
     [ObservableProperty] private string _dimensions = "";
     [ObservableProperty] private string _sizeText = "";
     [ObservableProperty] private string _alphaInfo = "";
+    [ObservableProperty] private string _kind = "";
+    [ObservableProperty] private string _mips = "";
+    [ObservableProperty] private string _colorSpace = "";
     [ObservableProperty] private string _exportStatus = "";
     [ObservableProperty] private bool _loading = true;
 
@@ -127,6 +130,9 @@ public sealed partial class FullViewTabViewModel : TabItemViewModel
                     Dimensions = $"{h.Width} × {h.Height}";
                     SizeText = $"{h.DataSize / 1024.0:N0} KB";
                     AlphaInfo = hasAlpha ? "has alpha" : "opaque";
+                    Kind = h.Kind;
+                    Mips = h.MipCount.ToString();
+                    ColorSpace = h.ColorSpace;
                     ShowAlpha = hasAlpha;
                     UpdateCurrent();
                     Loading = false;

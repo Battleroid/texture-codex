@@ -16,11 +16,30 @@ public struct TexHeader
     public ushort Height;
     public ushort Depth;
     public ushort ArraySize;
+    public byte BitsPerPixel;        // @0x2C
+    public byte MipCount;            // @0x2D
     public uint BufferHash;          // tag hash of the large pixel buffer; 0xFFFFFFFF if none
 
     public bool HasExternalBuffer => BufferHash != 0 && BufferHash != 0xFFFFFFFF;
-    public bool IsCubemap => ArraySize == 6 || ArraySize % 6 == 0 && ArraySize > 0 && DxgiFormat >= 70;
+    public bool IsCubemap => ArraySize == 6;
     public string FormatName => TigerTexture.FormatName(DxgiFormat);
+    public string ColorSpace => TigerTexture.IsSrgb(DxgiFormat) ? "sRGB" : "Linear";
+
+    /// <summary>2D / Cubemap / Volume (N) / Array (N).</summary>
+    public string Kind =>
+        ArraySize == 6 ? "Cubemap" :
+        Depth > 1 ? $"Volume · {Depth}" :
+        ArraySize > 1 ? $"Array · {ArraySize}" : "2D";
+
+    /// <summary>Decoded (uncompressed) memory footprint of the top slice, all mips.</summary>
+    public string DecodedSize
+    {
+        get
+        {
+            long bytes = (long)Width * Height * 4;
+            return bytes >= 1 << 20 ? $"{bytes / 1048576.0:0.#} MB" : $"{bytes / 1024.0:0.#} KB";
+        }
+    }
 }
 
 /// <summary>Turns Tiger texture header tags + pixel buffers into RGBA / DDS.</summary>
@@ -44,6 +63,8 @@ public static class TigerTexture
             Height = BinaryPrimitives.ReadUInt16LittleEndian(tag.AsSpan(0x24)),
             Depth = BinaryPrimitives.ReadUInt16LittleEndian(tag.AsSpan(0x26)),
             ArraySize = BinaryPrimitives.ReadUInt16LittleEndian(tag.AsSpan(0x28)),
+            BitsPerPixel = tag[0x2C],
+            MipCount = tag[0x2D],
             BufferHash = BinaryPrimitives.ReadUInt32LittleEndian(tag.AsSpan(0x3C)),
         };
     }

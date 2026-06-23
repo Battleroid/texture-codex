@@ -52,7 +52,9 @@ public sealed partial class LibraryViewModel : TabItemViewModel
     [ObservableProperty] private string _selTagId = "";
     [ObservableProperty] private string _selFormat = "";
     [ObservableProperty] private string _selDimensions = "";
-    [ObservableProperty] private string _selArray = "";
+    [ObservableProperty] private string _selKind = "";
+    [ObservableProperty] private string _selMips = "";
+    [ObservableProperty] private string _selColorSpace = "";
     [ObservableProperty] private string _selSize = "";
     [ObservableProperty] private string _selPackage = "";
     [ObservableProperty] private string _selCategory = "";
@@ -270,8 +272,10 @@ public sealed partial class LibraryViewModel : TabItemViewModel
                     if (token != _previewToken) return;     // a newer selection won
                     SelFormat = h.FormatName;
                     SelDimensions = $"{h.Width} × {h.Height}";
-                    SelArray = h.ArraySize.ToString();
-                    SelSize = $"{h.DataSize / 1024.0:N0} KB";
+                    SelKind = h.Kind;
+                    SelMips = h.MipCount.ToString();
+                    SelColorSpace = h.ColorSpace;
+                    SelSize = $"{h.DataSize / 1024.0:N0} KB  ·  {h.BitsPerPixel} bpp";
                     SelSource = h.HasExternalBuffer ? "buffer" : "inline";
                     PreviewBitmap = bmp;
                 });

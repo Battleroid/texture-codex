@@ -34,7 +34,8 @@ public static class ThumbLoader
             try
             {
                 TexHeader h = st.Manager.LoadHeader(e);
-                caption = $"{h.Width}×{h.Height} · {h.FormatName}";
+                string kind = h.IsCubemap ? "  ◆cube" : h.Depth > 1 ? "  ◆vol" : "";
+                caption = $"{h.Width}×{h.Height} · {h.FormatName}{kind}";
                 png = st.GetThumbnailPng(e);
             }
             catch { png = null; caption = "—"; }
