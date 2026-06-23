@@ -5,7 +5,7 @@
         mc:Ignorable="d" d:DesignWidth="560" d:DesignHeight="380"
         x:Class="TextureCodex.App.Views.SettingsWindow"
         RequestedThemeVariant="Dark"
-        Width="580" Height="400" CanResize="False"
+        Width="580" Height="480" CanResize="False"
         Background="#16161a" FontFamily="{StaticResource MonoFont}"
         WindowStartupLocation="CenterOwner"
         Title="Settings">
@@ -39,6 +39,20 @@
                 <ComboBoxItem Content="PNG only"/>
                 <ComboBoxItem Content="PNG + DDS"/>
             </ComboBox>
+        </StackPanel>
+
+        <StackPanel Spacing="6">
+            <TextBlock Text="DEFAULT PREVIEW BACKGROUND" Classes="k"/>
+            <ComboBox Name="BgBox" Width="220">
+                <ComboBoxItem Content="Checkerboard"/>
+                <ComboBoxItem Content="Black"/>
+                <ComboBoxItem Content="White"/>
+                <ComboBoxItem Content="Magenta"/>
+                <ComboBoxItem Content="Green"/>
+                <ComboBoxItem Content="Dark"/>
+            </ComboBox>
+            <TextBlock Foreground="#566173" FontSize="11"
+                       Text="Backdrop behind transparent pixels in the full view"/>
         </StackPanel>
 
         <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right" Margin="0,8,0,0">

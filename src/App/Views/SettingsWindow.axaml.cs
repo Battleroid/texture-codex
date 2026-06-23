@@ -17,6 +17,15 @@ public partial class SettingsWindow : Window
         GameDirBox.Text = c.GameDir ?? "";
         ExportDirBox.Text = c.ExportDir ?? "";
         FormatBox.SelectedIndex = c.ExportFormat == "both" ? 1 : 0;
+        BgBox.SelectedIndex = BgToIndex(c.PreviewBg);
+    }
+
+    // Default-preview-background mapping (index <-> stored value).
+    private static readonly string[] BgValues = { "checker", "#000000", "#ffffff", "#ff00ff", "#3b7d23", "#16161a" };
+    private static int BgToIndex(string v)
+    {
+        int i = System.Array.IndexOf(BgValues, v);
+        return i >= 0 ? i : 0;
     }
 
     private async void OnBrowseGame(object? sender, RoutedEventArgs e)
@@ -48,6 +57,7 @@ public partial class SettingsWindow : Window
         st.SetGameDir(newGame);
         st.SetExportDir(string.IsNullOrWhiteSpace(ExportDirBox.Text) ? null : ExportDirBox.Text!.Trim());
         st.SetExportFormat(FormatBox.SelectedIndex == 1 ? "both" : "png");
+        st.SetPreviewBg(BgValues[System.Math.Clamp(BgBox.SelectedIndex, 0, BgValues.Length - 1)]);
 
         if (DataContext is MainWindowViewModel vm)
         {

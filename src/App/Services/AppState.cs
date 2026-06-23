@@ -13,6 +13,7 @@ public sealed class AppConfig
     public string? GameDir { get; set; }
     public string? ExportDir { get; set; }
     public string ExportFormat { get; set; } = "png";   // "png" | "both" (png + dds)
+    public string PreviewBg { get; set; } = "checker";  // "checker" or a "#RRGGBB" colour
 }
 
 /// <summary>Holds configuration, the texture manager, and decode caches (singleton).</summary>
@@ -90,6 +91,7 @@ public sealed class AppState
                 root["GameDir"] = Config.GameDir;
                 root["ExportDir"] = Config.ExportDir;
                 root["ExportFormat"] = Config.ExportFormat;
+                root["PreviewBg"] = Config.PreviewBg;
                 File.WriteAllText(_configPath, root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
             }
             catch { }
@@ -99,6 +101,7 @@ public sealed class AppState
     public void SetGameDir(string dir) { Config.GameDir = dir; Save(); }
     public void SetExportDir(string? dir) { Config.ExportDir = dir; Save(); }
     public void SetExportFormat(string fmt) { Config.ExportFormat = fmt; Save(); }
+    public void SetPreviewBg(string bg) { Config.PreviewBg = bg; Save(); }
 
     /// <summary>Build (or rebuild) the texture manager + index. Call off the UI thread.</summary>
     public TextureManager BuildIndex(Action<double, string> progress)

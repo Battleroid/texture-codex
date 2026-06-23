@@ -137,6 +137,49 @@ else if (cmd == "mgr")
     }
     Console.WriteLine($"\nDecoded {ok} via TextureManager -> {OUT}");
 }
+else if (cmd == "names")
+{
+    // Parse the named-tag table (size@0x78, offset@0x7C; table at offset+0x30; entry = u32 hash,
+    // u32 class, u64 name_offset -> NullString at entryStart+8+name_offset). Across all packages,
+    // report total named tags, which classes, and whether any name a texture.
+    var texSet = new HashSet<uint>();
+    foreach (var pkg in best.Values)
+        foreach (Entry e in pkg.Entries)
+            if (e.FileType == 32 && e.FileSubType is 1 or 2 or 3) texSet.Add(pkg.TagHash(e.Index));
+
+    int totalNamed = 0, namedTextures = 0, examples = 0;
+    var classHist = new Dictionary<uint, int>();
+    foreach (string f in files)
+    {
+        byte[] all;
+        try { all = File.ReadAllBytes(f); } catch { continue; }
+        if (all.Length < 0x130 || BinaryPrimitives.ReadUInt16LittleEndian(all.AsSpan(0)) != 53) continue;
+        uint size = BinaryPrimitives.ReadUInt32LittleEndian(all.AsSpan(0x78));
+        uint offset = BinaryPrimitives.ReadUInt32LittleEndian(all.AsSpan(0x7C));
+        if (size == 0 || offset == 0) continue;
+        long tableStart = (long)offset + 0x30;
+        for (int i = 0; i < size; i++)
+        {
+            long es = tableStart + i * 16;
+            if (es + 16 > all.Length) break;
+            uint hash = BinaryPrimitives.ReadUInt32LittleEndian(all.AsSpan((int)es));
+            uint cls = BinaryPrimitives.ReadUInt32LittleEndian(all.AsSpan((int)es + 4));
+            ulong nameOff = BinaryPrimitives.ReadUInt64LittleEndian(all.AsSpan((int)es + 8));
+            long np = es + 8 + (long)nameOff;
+            if (np < 0 || np >= all.Length) continue;
+            int end = (int)np; while (end < all.Length && all[end] != 0) end++;
+            string name = System.Text.Encoding.UTF8.GetString(all, (int)np, end - (int)np);
+            totalNamed++;
+            classHist[cls] = classHist.GetValueOrDefault(cls) + 1;
+            bool isTex = texSet.Contains(hash);
+            if (isTex) namedTextures++;
+            if (examples < 30 && name.Length > 0)
+            { Console.WriteLine($"  {hash:X8} cls={cls:X8} tex={isTex} \"{name}\""); examples++; }
+        }
+    }
+    Console.WriteLine($"\ntotal named tags={totalNamed}, named textures={namedTextures}");
+    Console.WriteLine("classes: " + string.Join(", ", classHist.OrderByDescending(k => k.Value).Take(12).Select(k => $"{k.Key:X8}={k.Value}")));
+}
 else if (cmd == "h64")
 {
     // Parse the hash64 table per v4nguard/tiger-pkg d2_beyondlight: size@0xB8, offset@0xBC;

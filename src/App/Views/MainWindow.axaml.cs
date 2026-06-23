@@ -25,4 +25,16 @@ public partial class MainWindow : Window
         if (sender is Control { DataContext: TabItemViewModel tab } && DataContext is MainWindowViewModel vm)
             vm.CloseTabCommand.Execute(tab);
     }
+
+    // Middle-click a tab header closes it.
+    private void OnTabPressed(object? sender, Avalonia.Input.PointerPressedEventArgs e)
+    {
+        if (sender is Control { DataContext: TabItemViewModel tab } c &&
+            e.GetCurrentPoint(c).Properties.IsMiddleButtonPressed &&
+            DataContext is MainWindowViewModel vm)
+        {
+            vm.CloseTabCommand.Execute(tab);
+            e.Handled = true;
+        }
+    }
 }

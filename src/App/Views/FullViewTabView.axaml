@@ -8,7 +8,7 @@
              x:Class="TextureCodex.App.Views.FullViewTabView"
              x:DataType="vm:FullViewTabViewModel">
 
-    <Grid RowDefinitions="Auto,*,Auto" Background="#16161a">
+    <Grid RowDefinitions="Auto,*,Auto,Auto" Background="#16161a">
 
         <!-- Toolbar -->
         <Border Grid.Row="0" Background="#1f1f24" Padding="12,8" BorderBrush="#37373d" BorderThickness="0,0,0,1">
@@ -48,8 +48,32 @@
                        IsVisible="{Binding Loading}"/>
         </Panel>
 
+        <!-- Asset member switcher (grouped textures) -->
+        <Border Grid.Row="2" Background="#1a1a1f" Padding="12,8" BorderBrush="#37373d" BorderThickness="0,1,0,0"
+                IsVisible="{Binding HasSiblings}">
+            <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                <TextBlock Text="ASSET MAPS" Classes="k" VerticalAlignment="Center"/>
+                <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                    <ItemsControl ItemsSource="{Binding MemberTiles}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="6"/></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:TextureTile">
+                                <Border Width="46" Height="46" Background="#101014" Cursor="Hand"
+                                        BorderBrush="{Binding SelBrush}" BorderThickness="2"
+                                        AttachedToVisualTree="OnMemberAttached" PointerPressed="OnMemberClicked">
+                                    <Image Source="{Binding Thumb}" Stretch="Uniform" Margin="2"/>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </StackPanel>
+        </Border>
+
         <!-- Metadata bar -->
-        <Border Grid.Row="2" Background="#1f1f24" Padding="14,8" BorderBrush="#37373d" BorderThickness="0,1,0,0">
+        <Border Grid.Row="3" Background="#1f1f24" Padding="14,8" BorderBrush="#37373d" BorderThickness="0,1,0,0">
             <StackPanel Orientation="Horizontal" Spacing="22">
                 <StackPanel><TextBlock Text="FORMAT" Classes="k"/><TextBlock Text="{Binding FormatName}" Classes="v"/></StackPanel>
                 <StackPanel><TextBlock Text="DIMENSIONS" Classes="k"/><TextBlock Text="{Binding Dimensions}" Classes="v"/></StackPanel>

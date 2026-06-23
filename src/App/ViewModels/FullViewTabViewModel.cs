@@ -1,4 +1,6 @@
-using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Linq;
 using System.Threading.Tasks;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
@@ -13,7 +15,8 @@ namespace TextureCodex.App.ViewModels;
 
 public sealed partial class FullViewTabViewModel : TabItemViewModel
 {
-    public TextureEntry Entry { get; }
+    private TextureEntry _entry;
+    public TextureEntry Entry => _entry;
 
     private Bitmap? _alpha;
     private Bitmap? _opaque;
@@ -30,26 +33,75 @@ public sealed partial class FullViewTabViewModel : TabItemViewModel
     [ObservableProperty] private string _exportStatus = "";
     [ObservableProperty] private bool _loading = true;
 
+    // Sibling textures from the same asset group (for the in-tab switcher).
+    [ObservableProperty] private ObservableCollection<TextureTile> _memberTiles = new();
+    [ObservableProperty] private bool _hasSiblings;
+
     public string PackageName => Entry.PackageName;
     public string CategoryText => Entry.Category;
     public string TagId => Entry.TagId;
 
     public FullViewTabViewModel(TextureEntry e)
     {
-        Entry = e;
+        _entry = e;
         Title = e.TagId;
+        ApplyDefaultBg();
+        ResolveSiblings();
         _ = LoadAsync();
+    }
+
+    private void ApplyDefaultBg()
+    {
+        string bg = AppState.Instance.Config.PreviewBg;
+        if (string.IsNullOrEmpty(bg) || bg == "checker") { BgMode = CheckerMode.Checkerboard; return; }
+        try { BgColor = Color.Parse(bg); BgMode = CheckerMode.Solid; }
+        catch { BgMode = CheckerMode.Checkerboard; }
+    }
+
+    private void ResolveSiblings()
+    {
+        var st = AppState.Instance;
+        var groups = st.Groups;
+        var byTag = st.Manager?.ByTag;
+        if (groups == null || byTag == null || !groups.GroupOf.TryGetValue(_entry.TagHash, out int gi)) return;
+        var members = groups.Groups[gi].Select(h => byTag.GetValueOrDefault(h)).Where(x => x != null).Select(x => x!).ToList();
+        if (members.Count <= 1) return;
+        MemberTiles = new ObservableCollection<TextureTile>(members.Select(m => new TextureTile(m)));
+        HasSiblings = true;
+        UpdateMemberSelection();
+    }
+
+    /// <summary>Switch the tab to a different texture from the same asset group (keeps bg/zoom prefs).</summary>
+    public void SwitchTo(TextureTile member)
+    {
+        if (member.Entry.TagHash == _entry.TagHash) return;
+        _entry = member.Entry;
+        Title = _entry.TagId;
+        OnPropertyChanged(nameof(Entry));
+        OnPropertyChanged(nameof(TagId));
+        OnPropertyChanged(nameof(PackageName));
+        OnPropertyChanged(nameof(CategoryText));
+        UpdateMemberSelection();
+        _ = LoadAsync();
+    }
+
+    private void UpdateMemberSelection()
+    {
+        foreach (var t in MemberTiles) t.IsSelected = t.Entry.TagHash == _entry.TagHash;
     }
 
     private async Task LoadAsync()
     {
+        Loading = true;
+        CurrentBitmap = null;
+        TextureEntry e = _entry;
         var st = AppState.Instance;
         await Task.Run(() =>
         {
             try
             {
                 if (st.Manager == null) return;
-                byte[]? pixels = st.Manager.ReadPixels(Entry, out TexHeader h);
+                byte[]? pixels = st.Manager.ReadPixels(e, out TexHeader h);
                 if (pixels == null) return;
                 byte[]? rgba = TigerTexture.DecodeRgba(h, pixels);
                 if (rgba == null) return;
@@ -69,12 +121,13 @@ public sealed partial class FullViewTabViewModel : TabItemViewModel
 
                 Dispatcher.UIThread.Post(() =>
                 {
+                    if (e.TagHash != _entry.TagHash) return;     // user switched again mid-decode
                     _alpha = alpha; _opaque = opaque;
                     FormatName = h.FormatName;
                     Dimensions = $"{h.Width} × {h.Height}";
                     SizeText = $"{h.DataSize / 1024.0:N0} KB";
                     AlphaInfo = hasAlpha ? "has alpha" : "opaque";
-                    if (!hasAlpha) ShowAlpha = false;
+                    ShowAlpha = hasAlpha;
                     UpdateCurrent();
                     Loading = false;
                 });
@@ -105,7 +158,8 @@ public sealed partial class FullViewTabViewModel : TabItemViewModel
         ExportStatus = "Exporting…";
         string dir = st.EffectiveExportDir;
         bool dds = st.Config.ExportFormat == "both";
-        string? path = await Task.Run(() => TextureExporter.ExportOne(st.Manager, Entry, dir, dds));
+        TextureEntry e = _entry;
+        string? path = await Task.Run(() => TextureExporter.ExportOne(st.Manager, e, dir, dds));
         ExportStatus = path != null ? $"Saved to {dir}" : "Export failed";
     }
 }

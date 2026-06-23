@@ -56,7 +56,8 @@
         <TabControl Grid.Row="2" Padding="0" ItemsSource="{Binding Tabs}" SelectedItem="{Binding SelectedTab}">
             <TabControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:TabItemViewModel">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
+                    <StackPanel Orientation="Horizontal" Spacing="8" Background="Transparent"
+                                PointerPressed="OnTabPressed">
                         <TextBlock Text="{Binding Title}" VerticalAlignment="Center"/>
                         <Button Content="✕" Padding="5,0" FontSize="11" BorderThickness="0"
                                 IsVisible="{Binding CanClose}" Click="OnCloseTab"/>
